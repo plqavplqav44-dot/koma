@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>استطلاع استرجاع الخامنئي</title>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Tajawal:wght@300;400;500;800&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --green: #1a6b3a; --gold: #c9a84c; --red: #8b1a1a;
+    --cream: #f5f0e8; --dark: #0d0d0d; --card: #161616;
+    --border: rgba(201,168,76,0.2);
+  }
+  body {
+    background-color: var(--dark); color: var(--cream);
+    font-family: 'Tajawal', sans-serif; min-height: 100vh;
+    padding: 2rem 1rem 4rem; position: relative;
+  }
+  body::before {
+    content: ''; position: fixed; inset: 0;
+    background: radial-gradient(ellipse at 20% 20%, rgba(26,107,58,0.12) 0%, transparent 50%),
+                radial-gradient(ellipse at 80% 80%, rgba(139,26,26,0.12) 0%, transparent 50%);
+    pointer-events: none; z-index: 0;
+  }
+  .wrapper { position: relative; z-index: 1; max-width: 680px; margin: 0 auto; }
+  .header { text-align: center; padding: 2rem 0 2.5rem; }
+  .question { font-family: 'Amiri', serif; font-size: clamp(2.2rem, 7vw, 3.8rem); font-weight: 700; line-height: 1.35; color: var(--cream); }
+  .question span { color: var(--gold); }
+  .poll-card { background: var(--card); border: 1px solid var(--border); border-radius: 4px; padding: 2rem; margin-bottom: 1.5rem; }
+  .vote-buttons { display: flex; gap: 1rem; margin-bottom: 1.2rem; }
+  .btn-vote { flex: 1; font-family: 'Tajawal', sans-serif; font-size: 1.2rem; font-weight: 800; padding: 0.9rem 1rem; cursor: pointer; border: none; border-radius: 4px; transition: 0.2s; color: #fff; }
+  .btn-vote.yes { background: var(--green); }
+  .btn-vote.no  { background: var(--red); }
+  .btn-vote.selected { outline: 3px solid var(--gold); outline-offset: 3px; }
+  .results-bar { display: none; margin-top: 20px; }
+  .results-bar.visible { display: block; }
+  .bar-row { margin-bottom: 15px; }
+  .bar-track { height: 12px; background: rgba(255,255,255,0.06); border-radius: 10px; overflow: hidden; margin-top: 5px; }
+  .bar-fill { height: 100%; transition: width 0.8s ease; }
+  .comment-section { border-top: 1px solid var(--border); padding-top: 1.5rem; margin-top: 1.5rem; }
+  .comment-input-row { display: flex; gap: 0.8rem; }
+  textarea { flex: 1; background: rgba(255,255,255,0.04); border: 1px solid var(--border); border-radius: 4px; color: var(--cream); padding: 0.7rem; height: 70px; resize: none; outline: none; }
+  .btn-submit { background: var(--gold); color: var(--dark); font-weight: 800; padding: 0.7rem 1.4rem; border: none; border-radius: 4px; cursor: pointer; }
+  .comment-card { background: var(--card); border: 1px solid var(--border); padding: 1rem; margin-bottom: 0.7rem; border-radius: 4px; }
+  .vote-badge { font-size: 0.75rem; font-weight: 700; padding: 2px 8px; border-radius: 10px; }
+  .vote-badge.yes { background: rgba(26,107,58,0.3); color: #4caf79; }
+  .vote-badge.no { background: rgba(139,26,26,0.3); color: #e57373; }
+  .toast { position: fixed; bottom: 2rem; left: 50%; transform: translateX(-50%) translateY(100px); background: var(--gold); color: #000; padding: 10px 20px; border-radius: 4px; transition: 0.4s; z-index: 1000; }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<div class="wrapper">
+  <div class="header">
+    <h1 class="question">هل تريد استرجاع<br><span>الخامنئي؟</span></h1>
+  </div>
+
+  <div class="poll-card">
+    <div class="vote-section">
+      <div class="vote-buttons">
+        <button class="btn-vote yes" id="btn-yes" onclick="castVote('yes')">👍 نعم</button>
+        <button class="btn-vote no"  id="btn-no"  onclick="castVote('no')">👎 لا</button>
+      </div>
+      <div class="results-bar" id="results-bar">
+        <div class="bar-row">
+          <span>نعم: <span id="count-yes">0</span> أصوات</span>
+          <div class="bar-track"><div class="bar-fill" id="bar-yes" style="background:var(--green); width:0%"></div></div>
+        </div>
+        <div class="bar-row">
+          <span>لا: <span id="count-no">0</span> أصوات</span>
+          <div class="bar-track"><div class="bar-fill" id="bar-no" style="background:var(--red); width:0%"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="comment-section">
+      <div class="comment-input-row">
+        <textarea id="comment-input" placeholder="اكتب رأيك هنا..." maxlength="300"></textarea>
+        <button class="btn-submit" id="submit-btn" onclick="submitComment()">إرسال</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="comments-list"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  // البيانات الخاصة بك
+  const SECRET_KEY = '$2a$10$lYtcqWFq9w.p9e4v3KnaZufd7Q6JoAoAVc96pdjafflx9ksGs69MW';
+  const VOTES_BIN_ID = '69a4eb5043b1c97be9aa9228';
+  const COMMENTS_BIN_ID = '69a4eb50ae596e708f565ed4';
+  const BASE_URL = 'https://api.jsonbin.io/v3/b';
+
+  let votes = { yes: 0, no: 0 };
+  let comments = [];
+  let userVote = localStorage.getItem('user_vote');
+
+  async function init() {
+    try {
+      const vRes = await fetch(`${BASE_URL}/${VOTES_BIN_ID}/latest`, { headers: {'X-Master-Key': SECRET_KEY} });
+      votes = (await vRes.json()).record;
+      const cRes = await fetch(`${BASE_URL}/${COMMENTS_BIN_ID}/latest`, { headers: {'X-Master-Key': SECRET_KEY} });
+      comments = (await cRes.json()).record.list || [];
+      render();
+      if(userVote) {
+        document.getElementById('results-bar').classList.add('visible');
+        document.getElementById('btn-' + userVote).classList.add('selected');
+      }
+    } catch(e) { showToast('خطأ في تحميل البيانات'); }
+  }
+
+  async function castVote(choice) {
+    if(userVote) return showToast('لقد قمت بالتصويت مسبقاً');
+    votes[choice]++;
+    userVote = choice;
+    localStorage.setItem('user_vote', choice);
+    await updateBin(VOTES_BIN_ID, votes);
+    document.getElementById('results-bar').classList.add('visible');
+    render();
+    showToast('تم تسجيل صوتك بنجاح');
+  }
+
+  async function submitComment() {
+    const text = document.getElementById('comment-input').value.trim();
+    if(!text) return showToast('اكتب تعليقاً أولاً');
+    if(!userVote) return showToast('يجب أن تصوّت أولاً لتتمكن من التعليق');
+
+    const btn = document.getElementById('submit-btn');
+    btn.disabled = true;
+    
+    comments.unshift({ vote: userVote, text, time: new Date().toLocaleDateString('ar-SA') });
+    await updateBin(COMMENTS_BIN_ID, { list: comments });
+    
+    document.getElementById('comment-input').value = '';
+    btn.disabled = false;
+    render();
+    showToast('تم نشر تعليقك');
+  }
+
+  async function updateBin(id, data) {
+    await fetch(`${BASE_URL}/${id}`, {
+      method: 'PUT',
+      headers: {'Content-Type': 'application/json', 'X-Master-Key': SECRET_KEY},
+      body: JSON.stringify(data)
+    });
+  }
+
+  function render() {
+    const total = votes.yes + votes.no;
+    document.getElementById('count-yes').textContent = votes.yes;
+    document.getElementById('count-no').textContent = votes.no;
+    document.getElementById('bar-yes').style.width = (total ? (votes.yes/total*100) : 0) + '%';
+    document.getElementById('bar-no').style.width = (total ? (votes.no/total*100) : 0) + '%';
+    
+    document.getElementById('comments-list').innerHTML = comments.map(c => `
+      <div class="comment-card">
+        <span class="vote-badge ${c.vote}">${c.vote === 'yes' ? '👍 نعم' : '👎 لا'}</span>
+        <p style="margin-top:10px; line-height:1.5;">${c.text}</p>
+        <small style="color:gray; display:block; margin-top:8px;">${c.time}</small>
+      </div>
+    `).join('');
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg; t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 3000);
+  }
+
+  init();
+</script>
+</body>
+</html>
